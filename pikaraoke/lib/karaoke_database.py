@@ -66,7 +66,16 @@ class KaraokeDatabase:
     def _create_schema(self) -> None:
         self._conn.executescript(_SCHEMA)
         with self._conn:
-            self._conn.execute("PRAGMA user_version = 1")
+            version = self._conn.execute("PRAGMA user_version").fetchone()[0]
+            if version < 2:
+                # v2: detected musical key (e.g. "Bb", "F#m") cached per song.
+                # CREATE TABLE IF NOT EXISTS won't alter existing tables, so
+                # column presence must be checked for databases created before
+                # versioning was bumped.
+                columns = [r[1] for r in self._conn.execute("PRAGMA table_info(songs)")]
+                if "detected_key" not in columns:
+                    self._conn.execute("ALTER TABLE songs ADD COLUMN detected_key TEXT")
+            self._conn.execute("PRAGMA user_version = 2")
 
     # ------------------------------------------------------------------
     # Read operations
@@ -90,6 +99,22 @@ class KaraokeDatabase:
                 "SELECT format FROM songs WHERE file_path = ?", (file_path,)
             ).fetchone()
             return row[0] if row else None
+
+    def get_detected_key(self, file_path: str) -> str | None:
+        """Return the detected musical key for a song, or None if unknown."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT detected_key FROM songs WHERE file_path = ?", (file_path,)
+            ).fetchone()
+            return row[0] if row else None
+
+    def get_paths_without_key(self) -> list[str]:
+        """Return paths of songs with no detected key yet (for backfill)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT file_path FROM songs WHERE detected_key IS NULL"
+            ).fetchall()
+            return [row[0] for row in rows]
 
     # ------------------------------------------------------------------
     # Batch write operations (used by LibraryScanner)
@@ -164,6 +189,15 @@ class KaraokeDatabase:
     def update_path(self, old_path: str, new_path: str) -> None:
         """Update a single song's file path (UI-triggered rename)."""
         self.update_paths([(old_path, new_path)])
+
+    def set_detected_key(self, file_path: str, detected_key: str) -> None:
+        """Store the detected musical key for a song."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE songs SET detected_key = ?, updated_at = CURRENT_TIMESTAMP"
+                " WHERE file_path = ?",
+                (detected_key, file_path),
+            )
 
     # ------------------------------------------------------------------
     # Metadata (app-level key-value store)

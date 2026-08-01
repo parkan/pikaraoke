@@ -229,6 +229,14 @@ def parse_pikaraoke_args() -> argparse.Namespace:
         required=False,
     )
     parser.add_argument(
+        "--key-detection-command",
+        help="Command run on each downloaded song to detect its musical key. "
+        "Receives the song path as its argument and must print the key "
+        '(e.g. "Bb", "F#m") to stdout. Empty disables detection. (default: disabled)',
+        default=None,
+        required=False,
+    )
+    parser.add_argument(
         "-s",
         "--splash-delay",
         help=f"Delay during splash screen between songs (in secs). (default: {_DEFAULTS['splash_delay']})",

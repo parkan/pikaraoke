@@ -27,6 +27,7 @@ from pikaraoke.lib.get_platform import (
     is_raspberry_pi,
 )
 from pikaraoke.lib.karaoke_database import KaraokeDatabase
+from pikaraoke.lib.key_detector import KeyDetector
 from pikaraoke.lib.library_scanner import LibraryScanner, ScanResult
 from pikaraoke.lib.network import get_ip
 from pikaraoke.lib.playback_controller import PlaybackController
@@ -122,6 +123,7 @@ class Karaoke:
         hide_overlay: bool | None = None,
         hide_url: bool | None = None,
         high_quality: bool | None = None,
+        key_detection_command: str | None = None,
         limit_user_songs_by: int | None = None,
         normalize_audio: bool | None = None,
         screensaver_timeout: int | None = None,
@@ -238,6 +240,11 @@ class Karaoke:
             base_path=self.url_base_path,
         )
 
+        # Musical key detection (optional; enabled by configuring a command)
+        self.key_detector = KeyDetector(
+            command=self.key_detection_command, db=self.db, events=self.events
+        )
+
         # Event bridging: the coordinator wires manager events to the UI (SocketIO/notifications).
         self.events.on("notification", self.log_and_send)
         self.events.on(
@@ -249,6 +256,9 @@ class Karaoke:
         self.events.on("song_ended", self.update_now_playing_socket)
         self.events.on("skip_requested", lambda: self.playback_controller.skip(False))
         self.events.on("song_downloaded", self.song_manager.register_download)
+        # after register_download: the DB row must exist before the analyzer writes to it
+        self.events.on("song_downloaded", self.key_detector.analyze)
+        self.events.on("key_detected", lambda path, key: self.update_now_playing_socket())
         self.events.on(
             "sync_started",
             lambda: self.socketio.emit("sync_started", namespace="/") if self.socketio else None,
@@ -286,6 +296,7 @@ class Karaoke:
             additional_ytdl_args=self.additional_ytdl_args,
         )
         self.download_manager.start()
+        self.key_detector.start()
 
         # Song library startup: warm cache from DB or blocking cold scan
         paths = self.db.get_all_song_paths()
@@ -561,8 +572,10 @@ class Karaoke:
         # Get playback state from PlaybackController
         playback_state = self.playback_controller.get_now_playing()
 
+        filename = self.playback_controller.now_playing_filename
         return {
             **playback_state,
+            "now_playing_key": self.db.get_detected_key(filename) if filename else None,
             "up_next": next_song["title"] if next_song else None,
             "next_user": next_song["user"] if next_song else None,
             "volume": self.volume,

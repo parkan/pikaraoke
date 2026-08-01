@@ -286,6 +286,7 @@ def test_preference_manager_defaults_exist():
         "show_splash_clock",
         "mic_settings",
         "enable_title_tidy",
+        "key_detection_command",
         "metadata_provider",
         "itunes_search_country",
     }

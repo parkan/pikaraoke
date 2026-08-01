@@ -47,6 +47,7 @@ class PreferenceManager:
         "show_splash_clock": False,
         "mic_settings": "{}",
         "enable_title_tidy": False,
+        "key_detection_command": "",
         "metadata_provider": "itunes",
         "itunes_search_country": "US",
     }

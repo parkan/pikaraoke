@@ -3,6 +3,7 @@
 import pytest
 
 from pikaraoke.lib.events import EventSystem
+from pikaraoke.lib.karaoke_database import KaraokeDatabase
 from pikaraoke.lib.preference_manager import PreferenceManager
 from pikaraoke.lib.queue_manager import QueueManager
 from pikaraoke.lib.song_manager import SongManager
@@ -92,6 +93,7 @@ class MockKaraoke:
             config_file_path=str(tmp_path / "config.ini"), target=self
         )
         self.playback_controller = MockPlaybackController()
+        self.db = KaraokeDatabase(str(tmp_path / "test.db"))
         self.volume = 0.85
         self.running = True
         self.now_playing_notification = None
