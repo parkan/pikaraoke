@@ -54,6 +54,13 @@
 			$("#semitones-label").html(getSemitonesLabel(np.now_playing_transpose));
 		}
 
+		if (np.now_playing_key) {
+			// {# MSG: Label showing the automatically detected musical key of the playing song. #}
+			$("#detected-key").text({{ _('Detected key') | tojson }} + ": " + np.now_playing_key);
+		} else {
+			$("#detected-key").text("");
+		}
+
 		// set the volume slider to the current volume
 		if (np.volume != volume) {
 			volume = np.volume;
@@ -280,9 +287,10 @@
 
 	{% if is_transpose_enabled %}
 	<div class="is-flex" style="justify-content: space-between">
-		<div>
+		<div class="is-flex" style="align-items: baseline">
 			{# MSG: Title of a control to change the key/pitch of the playing song. #}
 			<h4>{% trans %}Change Key{% endtrans %}</h4>
+			<span id="detected-key" class="is-size-6 has-text-info" style="margin-left: 10px"></span>
 		</div>
 		<div class="is-flex">
 			<h4 id="semitones-label"></h4>
